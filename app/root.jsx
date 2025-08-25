@@ -1,13 +1,20 @@
 import {
+  data,
   isRouteErrorResponse,
+  Link,
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLoaderData,
 } from "react-router";
 
 import "./app.css";
+import { ShoppingCart } from "lucide-react";
+import { commitSession, getSession } from "./.server/session";
+import { useEffect } from "react";
+import { toast, Toaster } from "react-hot-toast";
 
 export const links = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -22,7 +29,45 @@ export const links = () => [
   },
 ];
 
+export async function loader({ request }) {
+  // console.log({ desserts });
+  let session = await getSession(request.headers.get("Cookie"));
+  // let success = session.get("success");
+  // let error = session.get("error");
+  let cartItems = session.get("cartItems") || [];
+  let toastMessage = session.get("toastMessage");
+  // console.log({ cartItems });
+  return data(
+    { cartItems, toastMessage },
+    {
+      headers: {
+        "Set-Cookie": await commitSession(session),
+      },
+    }
+  );
+}
+
 export function Layout({ children }) {
+  let { cartItems, toastMessage } = useLoaderData();
+
+  useEffect(() => {
+    if (!toastMessage) {
+      return;
+    }
+    const { message, type } = toastMessage;
+
+    switch (type) {
+      case "success":
+        toast.success(message);
+        break;
+      case "error":
+        toast.error(message);
+        break;
+      default:
+        throw new Error(`${type} is not handled`);
+    }
+  }, [toastMessage]);
+
   return (
     <html lang="en">
       <head>
@@ -32,7 +77,24 @@ export function Layout({ children }) {
         <Links />
       </head>
       <body>
+        <nav className="flex justify-between items-center px-6 py-4 lg:py-8 max-w-5xl mx-auto">
+          <Link to="/">Logo</Link>
+          <div className="relative">
+            <Link to="/cart">
+              <ShoppingCart />
+            </Link>
+
+            <span className="bg-orange-500 w-8 h-8 rounded-full grid place-items-center absolute -top-6 -right-4">
+              {cartItems.length}
+            </span>
+          </div>
+          <Link to="/add">
+            {" "}
+            <span>add</span>
+          </Link>
+        </nav>
         {children}
+        <Toaster />
         <ScrollRestoration />
         <Scripts />
       </body>
